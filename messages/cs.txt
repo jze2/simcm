@@ -1,0 +1,211 @@
+# simcm Český soubor zpráv (Czech message file)
+# Formát: <id> = <text zprávy>
+# Použijte %s, %d, %f atd. pro printf-style zástupné znaky.
+# Řádky začínající # jsou komentáře.
+
+# Obecné
+1 = simcm - Správce kontaktů SIM karty
+2 = Spusťte s argumentem --help pro nápovědu.
+# Poznámka: zpráva 3 (VERSION_INFO) v tomto souboru záměrně chybí.
+# Řetězec verze je vždy odvozen z SIMCM_VERSION (nastaveného CMake přes
+# configure_file ze src/version.hpp.in) a nelze jej zde přepsat.
+
+# Načtení souboru zpráv
+4 = Soubor zpráv nenalezen: %s
+5 = Chyba při parsování souboru zpráv: %s
+6 = Používám vestavěnou anglickou lokalizaci.
+
+# Výčet čteček
+7 = Dostupné PC/SC čtečky:
+8 =   [%d] %s
+9 =       Výrobce : %s
+10 =       Sériové č.: %s
+11 =       ATR     : %s
+12 = Žádné PC/SC čtečky nebyly nalezeny.
+13 = Služba PC/SC (pcscd) není spuštěna.
+
+# Detekce karty / SIM
+14 = Připojuji se ke čtečce: %s
+15 = Detekována SIM karta (GSM/2G).
+16 = Detekována USIM karta (3G/4G/5G).
+17 = Typ karty neznámý - považuji za SIM.
+18 = Ve čtečce %d není vložena žádná karta.
+19 = Index čtečky %d je mimo rozsah (dostupné 0-%d).
+
+# Operace se souborovým systémem SIM
+20 = Vybírám soubor: %s
+21 = Soubor úspěšně vybrán.
+22 = Soubor na SIM nenalezen: %s
+23 = Čtu záznam %d z %d...
+24 = Zapisuji záznam %d z %d...
+25 = Chyba APDU: SW1=%02X SW2=%02X (%s)
+26 = Stavové slovo 0x%04X: %s
+27 = Počet záznamů: %d
+28 = Délka záznamu: %d bajtů
+29 = Kapacita telefonního seznamu: %d/%d slotů obsazeno  (max. jméno: %d znaků, max. číslo: %d číslic)
+
+# Čtení telefonního seznamu
+30 = Čtu telefonní seznam ze SIM karty...
+31 = Čtení telefonního seznamu dokončeno: %d položek.
+32 = Záznam %d je prázdný - přeskočen.
+33 = EF_ADN (Zkrácená čísla) nenalezeno.
+34 = EF_FDN (Pevná čísla) nenalezeno.
+35 = EF_SDN (Servisní čísla) nenalezeno.
+
+# Zápis telefonního seznamu
+36 = Zapisuji telefonní seznam na SIM kartu...
+37 = Zápis telefonního seznamu dokončen: zapsáno %d položek.
+38 = [ZKUŠEBNÍ BĚH] Zápis přeskočen - žádné změny na SIM kartě.
+39 = OSTRÝ BĚH: budou provedeny skutečné operace zápisu.
+40 =   Zapsáno [%d]: %s <%s>
+41 =   Smazáno [%d]: (prázdné)
+42 = CSV obsahuje %d položek, ale SIM podporuje jen %d záznamů.
+43 = Položka %d: jméno '%s' je příliš dlouhé (max %d znaků) - zkráceno.
+44 = Položka %d: číslo '%s' je příliš dlouhé (max %d číslic) - zkráceno.
+45 = [ZKUŠEBNÍ BĚH] 
+
+# Zpracování CSV
+46 = Vstupní soubor CSV otevřen: %s
+47 = Výstupní soubor CSV otevřen: %s
+48 = Chyba parsování CSV: %s
+49 = Chyba zápisu CSV: %s
+50 = Soubor CSV neobsahuje žádné datové řádky.
+51 = Souboru CSV '%s' chybí požadované sloupce 'surname', 'given_names' a/nebo 'number'.
+
+# Transliterace
+52 = Režim pouze ASCII: transliteruji ne-ASCII znaky.
+53 = Transliterace selhala pro řetězec: %s
+54 = iconv_open() selhalo pro konverzi %s -> %s: %s
+
+# Chyby PCSC
+55 = SCardEstablishContext selhalo: %s (0x%08X)
+56 = SCardListReaders selhalo: %s (0x%08X)
+57 = SCardConnect selhalo: %s (0x%08X)
+58 = SCardTransmit selhalo: %s (0x%08X)
+59 = SCardDisconnect selhalo: %s (0x%08X)
+60 = SCardGetAttrib selhalo: %s (0x%08X)
+61 = SCardBeginTransaction selhalo: %s (0x%08X)
+62 = SCardEndTransaction selhalo: %s (0x%08X)
+63 = Zbývající pokusy pro PIN1: %d
+64 = PIN1 není vyžadován.
+
+# USIM telefonní seznam (EF_PBR / EF_EXT1)
+65 = Čtu EF_PBR (USIM odkaz na telefonní seznam)...
+66 = EF_PBR nenalezeno - používám klasickou cestu EF_ADN.
+67 = Chyba parsování EF_PBR: %s
+68 = EF_PBR: identifikátor souboru EF_ADN = 0x%04X
+69 = EF_PBR: identifikátor souboru EF_EXT1 = 0x%04X
+70 = Sledování řetězce rozšíření jména EF_EXT1 od záznamu %d...
+71 = Zápis rozšíření jména EF_EXT1: záznam %d (%d bajtů), další=%d
+72 = Jméno je příliš dlouhé pro řetězec EF_EXT1 (max %d znaků) - zkráceno.
+73 = EF_EXT1: žádné volné sloty (zkontrolováno %d slotů).
+74 = Mažu %d slot(ů) EF_EXT1...
+75 = Aktivní rozšířený USIM telefonní seznam (EF_PBR + rozšíření jmen EF_EXT1).
+76 = Režim pouze ADN: rozšíření EF_PBR/EF_EXT1 jsou vypnuta.
+77 = Zápis EF_EXT1 selhal - pokračuji pouze s ADN.
+78 = Sledováno rozšíření jmen EF_EXT1 pro %d položek.
+79 = Zapsáno rozšíření jmen EF_EXT1 pro %d položek.
+
+# Zkracování jmen (--shorten-names)
+80 = Zkracování jmen aktivní: jména budou zkrácena na %d znaků.
+81 =   Položka %d: jméno zkráceno: '%s' -> '%s'
+
+# Výstup pro každou zapsanou položku
+82 =   Zapsáno [%d]: '%s' <%s>  (ADN)
+83 =   Zapsáno [%d]: '%s' <%s>  (ADN: '%s' + EXT1: '%s')
+84 =   Zapsáno [%d]: '%s' <%s>  (ADN, jméno zkráceno - žádné volné sloty EXT1)
+
+# Nápověda / obrazovka použití
+85 = Použití:
+86 =   simcm --show-readers
+87 =   simcm --output <csv_soubor|-> [--reader <idx>] [--ef ADN|FDN|SDN]
+88 =   simcm --input  <csv_soubor>   [--reader <idx>] [--ef ADN|FDN|SDN]
+89 =                                 [--ascii-only] [--shorten-names <N>]
+90 =                                 [--wet-run]
+91 = Přepínače:
+92 =   --show-readers          Vypíše všechny dostupné PC/SC čtečky s detaily.
+93 =   --reader <idx>          Použije čtečku na daném indexu (výchozí: 0).
+94 =   --input  <soubor>       Načte CSV a zapíše do SIM karty.
+95 =   --output <soubor|->     Načte SIM kartu a zapíše do CSV (- = stdout).
+96 =   --ef <ADN|FDN|SDN>      Vybere telefonní seznam EF (výchozí: ADN).
+97 =   --ascii-only            Transliteruje ne-ASCII znaky před zápisem.
+98 =   --shorten-names <N>     Zkrátí jména na nejvýše N znaků před zápisem.
+99 =                           Používá sloupce 'surname' a 'given_names' z CSV.
+100 =                           N=1: vezme 1 znak z příjmení.  N>=2: příjmení
+101 =                           dostane až N-1 znaků; křestní jména (spojena
+102 =                           bez mezer) zaplní zbytek.
+103 =   --wet-run               Skutečně zapíše do SIM (výchozí: zkušební běh).
+104 =   --adf-only              Zakáže rozšíření EF_PBR/EF_EXT1 (pouze EF_ADN).
+105 =   --debug                 Vypíše surové APDU trasy na stderr.
+106 =   --pin <kód>             Ověří PIN1 před přístupem k telefonnímu seznamu.
+107 =                           Vynechejte, pokud karta PIN nevyžaduje.
+108 =   --messages-dir <cesta>  Vybere jiný adresář se soubory zpráv.
+109 =   --help, -h              Zobrazí tuto nápovědu.
+110 = Poznámka: Bez --wet-run je zápis jen ZKUŠEBNÍ BĚH (beze změn na SIM kartě).
+111 = Poznámka: Na USIM kartách jsou rozšíření EF_PBR/EF_EXT1 použita automaticky
+112 =           pro delší jména.  Použijte --adf-only pro zakázání tohoto chování.
+113 = Poznámka: --shorten-names se provede před kódováním; zkrácené jméno je
+114 =           to, co se zapíše do EF_ADN i (pokud platí) do EF_EXT1.
+
+# Chyby ověření PIN
+115 = Špatný PIN, zbývá %d pokusů
+116 = PIN zablokován
+
+# Interaktivní zadání PIN
+117 = Zadejte PIN1: 
+118 = Nepodařilo se načíst PIN z terminálu.
+
+# Chyby terminálu / vstupu PIN
+119 = Nepodařilo se vypnout echo terminálu: %s
+
+# Chyby parsování souborového systému SIM
+120 = Chyba parsování FCI: odvozený počet záznamů přesahuje 255
+121 = Odpověď APDU je příliš krátká (< 2 bajty)
+
+# Chyby BCD kódování
+122 = Neplatný znak '%c' v telefonním čísle
+
+# Chyby transliterace / národního prostředí
+123 = Varování: setlocale() selhalo - transliterace nemusí fungovat správně.
+
+# Varování při zápisu phonebooku
+124 = Varování: telefonní číslo '%s' bylo zkráceno na '%s' (překračuje kapacitu BCD).
+125 = Varování: jméno '%s' bylo zkráceno na '%s' (překračuje kapacitu alfa pole ADN).
+
+# Zapnutí / vypnutí PIN
+126 = PIN1 byl úspěšně zapnut.
+127 = PIN1 byl úspěšně vypnut.
+128 = Tato karta neumožňuje vypnutí PIN1 (SW 6985).
+129 =   simcm --enable-pin  [--reader <idx>] [--pin <kód>]
+130 =   simcm --disable-pin [--reader <idx>] [--pin <kód>]
+131 =   --enable-pin            Zapne ověření PIN1.
+132 =   --disable-pin           Vypne ověření PIN1.
+
+# Ověření argumentů
+133 = Chyba: %s a %s nelze použít současně.
+
+# Volby nápovědy
+134 =   --version, -V           Vypíše informace o verzi a skončí.
+
+# Ověření CSV
+135 = Chyba: řádek %d: neplatné telefonní číslo '%s' (povoleno: číslice, +, *, #).
+
+# Formát / stav PIN
+136 = PIN musí mít 4–8 číslic (pouze 0–9)
+137 = Ověření PIN je na této kartě vypnuto
+138 = Chyba: --enable-pin a --disable-pin nelze použít současně.
+139 = PIN je již zapnut
+140 = PIN je již vypnut
+
+# Chyby stavového slova (akcovatelné kódy SW — §3.9)
+141 = Soubor je deaktivován (SW 6283)
+142 = Příkaz nekompatibilní se strukturou souboru (SW 6981)
+143 = Nesprávné parametry P1/P2 (SW 6B00)
+144 = Instrukce není podporována (SW 6D00)
+145 = Třída není podporována — zkontrolujte bajt CLA (SW 6E00)
+
+# Záložní čtení počtu pokusů PIN (§3.8.1)
+146 = GSM SIM: čtu počet zbývajících pokusů CHV1 z odpovědi SELECT MF (záložní postup).
+
+# Délka APDU dat
+147 = Data APDU příliš dlouhá: pole Lc přetéká uint8_t (max 255 bajtů, odesláno %d)

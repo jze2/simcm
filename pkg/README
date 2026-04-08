@@ -1,0 +1,70 @@
+simcm - Arch Linux packaging
+=============================
+
+This directory contains the Arch Linux packaging files for simcm.
+
+Three sub-packages are built from a single PKGBUILD:
+  simcm-messages  - shared message files  (/usr/share/simcm/messages/)
+                    bash completion script (/usr/share/bash-completion/completions/)
+  simcm           - 64-bit binary         (/usr/bin/simcm)
+  simcm32         - 32-bit binary         (/usr/bin/simcm32)
+
+simcm and simcm32 both depend on simcm-messages and link dynamically against
+pcsclite (extra/pcsclite and multilib/lib32-pcsclite).
+
+Build requirements
+------------------
+  base-devel    (assumed installed on any Arch build host)
+  cmake
+  ninja
+  lib32-pcsclite  (for the 32-bit link; pulls in multilib gcc)
+
+Ensure the multilib repository is enabled in /etc/pacman.conf before
+installing lib32-pcsclite.
+
+Building the package
+--------------------
+1. Create a source tarball of the project and name it:
+
+     simcm-1.0.0.tar.gz
+
+   For example, from the repository root:
+
+     tar --transform 's,^\.,simcm-1.0.0,' -czf pkg/simcm-1.0.0.tar.gz \
+         --exclude='.git' --exclude='build*' --exclude='pkg' .
+
+2. Place the tarball next to the PKGBUILD:
+
+     pkg/
+     ├── PKGBUILD
+     ├── LICENSE
+     ├── README          (this file)
+     └── simcm-1.0.0.tar.gz
+
+3. Build the packages:
+
+     cd pkg
+     makepkg -s
+
+   This produces three packages in the same directory:
+     simcm-messages-1.0.0-1-any.pkg.tar.zst
+     simcm-1.0.0-1-x86_64.pkg.tar.zst
+     simcm32-1.0.0-1-x86_64.pkg.tar.zst
+
+4. Install:
+
+     pacman -U simcm-messages-1.0.0-1-any.pkg.tar.zst \
+               simcm-1.0.0-1-x86_64.pkg.tar.zst \
+               simcm32-1.0.0-1-x86_64.pkg.tar.zst
+
+Generating .SRCINFO (for AUR submission)
+-----------------------------------------
+     makepkg --printsrcinfo > .SRCINFO
+
+Runtime notes
+-------------
+Both binaries communicate with pcscd (the PC/SC daemon) via its Unix socket.
+Ensure pcscd is running before use:
+
+     systemctl start pcscd
+     systemctl enable pcscd   # to start at boot

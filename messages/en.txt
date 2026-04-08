@@ -1,0 +1,211 @@
+# simcm English message file
+# Format: <id> = <message text>
+# Use %s, %d, %f etc. for printf-style placeholders.
+# Lines starting with # are comments.
+
+# General
+1 = simcm - SIM card contact manager
+2 = Run with --help for usage information.
+# Note: message 3 (VERSION_INFO) is intentionally absent from this file.
+# The version string is always derived from SIMCM_VERSION (set by CMake
+# configure_file from src/version.hpp.in) and cannot be overridden here.
+
+# Message file loading
+4 = Message file not found: %s
+5 = Error parsing message file: %s
+6 = Using built-in English messages.
+
+# Reader enumeration
+7 = Available PC/SC readers:
+8 =   [%d] %s
+9 =       Vendor  : %s
+10 =       Serial  : %s
+11 =       ATR     : %s
+12 = No PC/SC readers found.
+13 = PC/SC service (pcscd) is not running.
+
+# Card / SIM detection
+14 = Connecting to reader: %s
+15 = SIM card (GSM/2G) detected.
+16 = USIM card (3G/4G/5G) detected.
+17 = Card type unknown - treating as SIM.
+18 = No card inserted in reader %d.
+19 = Reader index %d is out of range (0-%d available).
+
+# SIM filesystem operations
+20 = Selecting file: %s
+21 = File selected successfully.
+22 = File not found on SIM: %s
+23 = Reading record %d of %d...
+24 = Writing record %d of %d...
+25 = APDU error: SW1=%02X SW2=%02X (%s)
+26 = Status word 0x%04X: %s
+27 = Number of records: %d
+28 = Record length: %d bytes
+29 = Phonebook capacity: %d/%d slots used  (max name: %d chars, max number: %d digits)
+
+# Phonebook read
+30 = Reading phonebook from SIM...
+31 = Phonebook read complete: %d entries.
+32 = Record %d is empty - skipped.
+33 = EF_ADN (Abbreviated Dialling Numbers) not found.
+34 = EF_FDN (Fixed Dialling Numbers) not found.
+35 = EF_SDN (Service Dialling Numbers) not found.
+
+# Phonebook write
+36 = Writing phonebook to SIM...
+37 = Phonebook write complete: %d entries written.
+38 = [DRY-RUN] Write skipped - no changes made to SIM.
+39 = WET-RUN mode: actual write operations will be performed.
+40 =   Written  [%d]: %s <%s>
+41 =   Deleted  [%d]: (empty)
+42 = CSV has %d entries but SIM supports only %d records.
+43 = Entry %d: name '%s' is too long (%d chars max) - truncated.
+44 = Entry %d: number '%s' is too long (%d digits max) - truncated.
+45 = [DRY-RUN] 
+
+# CSV handling
+46 = CSV input file opened: %s
+47 = CSV output file opened: %s
+48 = CSV parse error: %s
+49 = CSV write error: %s
+50 = CSV file contains no data rows.
+51 = CSV file '%s' is missing required columns 'surname', 'given_names', and/or 'number'.
+
+# Transliteration
+52 = ASCII-only mode: transliterating non-ASCII characters.
+53 = Transliteration failed for string: %s
+54 = iconv_open() failed for conversion %s -> %s: %s
+
+# PCSC errors
+55 = SCardEstablishContext failed: %s (0x%08X)
+56 = SCardListReaders failed: %s (0x%08X)
+57 = SCardConnect failed: %s (0x%08X)
+58 = SCardTransmit failed: %s (0x%08X)
+59 = SCardDisconnect failed: %s (0x%08X)
+60 = SCardGetAttrib failed: %s (0x%08X)
+61 = SCardBeginTransaction failed: %s (0x%08X)
+62 = SCardEndTransaction failed: %s (0x%08X)
+63 = PIN1 retries remaining: %d
+64 = PIN1 is not required.
+
+# USIM phonebook (EF_PBR / EF_EXT1)
+65 = Reading EF_PBR (USIM phonebook reference)...
+66 = EF_PBR not found - using classic EF_ADN path.
+67 = EF_PBR parse error: %s
+68 = EF_PBR: EF_ADN file identifier = 0x%04X
+69 = EF_PBR: EF_EXT1 file identifier = 0x%04X
+70 = Following EF_EXT1 name extension chain from record %d...
+71 = Writing EF_EXT1 name extension: record %d (%d bytes), next=%d
+72 = Name too long for EF_EXT1 chain (max %d chars) - truncated.
+73 = EF_EXT1: no free slots (checked %d slots).
+74 = Clearing %d EF_EXT1 slot(s)...
+75 = USIM extended phonebook active (EF_PBR + EF_EXT1 name extensions).
+76 = ADN-only mode: EF_PBR/EF_EXT1 extensions disabled.
+77 = EF_EXT1 write failed - continuing with ADN only.
+78 = Followed EF_EXT1 name extension chains for %d entries.
+79 = Wrote EF_EXT1 name extension chains for %d entries.
+
+# Name shortening (--shorten-names)
+80 = Name shortening active: names will be truncated to %d characters.
+81 =   Entry %d: name shortened: '%s' -> '%s'
+
+# Per-entry write output
+82 =   Written  [%d]: '%s' <%s>  (ADN)
+83 =   Written  [%d]: '%s' <%s>  (ADN: '%s' + EXT1: '%s')
+84 =   Written  [%d]: '%s' <%s>  (ADN, name truncated - no EXT1 slots)
+
+# Help / usage screen
+85 = Usage:
+86 =   simcm --show-readers
+87 =   simcm --output <csv_file|-> [--reader <idx>] [--ef ADN|FDN|SDN]
+88 =   simcm --input  <csv_file>   [--reader <idx>] [--ef ADN|FDN|SDN]
+89 =                               [--ascii-only] [--shorten-names <N>]
+90 =                               [--wet-run]
+91 = Options:
+92 =   --show-readers          List all available PC/SC readers with details.
+93 =   --reader <idx>          Use reader at zero-based index (default: 0).
+94 =   --input  <file>         Read from CSV and write to SIM.
+95 =   --output <file|->       Read from SIM and write to CSV (- = stdout).
+96 =   --ef <ADN|FDN|SDN>      Select phonebook EF (default: ADN).
+97 =   --ascii-only            Transliterate non-ASCII names before writing.
+98 =   --shorten-names <N>     Shorten names to at most N characters before
+99 =                           writing.  Uses 'surname' and 'given_names' CSV columns.
+100 =                           N=1: take 1 char from surname.  N>=2: surname
+101 =                           takes up to N-1 chars; given names (joined,
+102 =                           no spaces) fill the rest.
+103 =   --wet-run               Actually write to SIM (default: dry-run).
+104 =   --adf-only              Disable EF_PBR/EF_EXT1 extensions (plain EF_ADN only).
+105 =   --debug                 Print raw APDU hex traces to stderr.
+106 =   --pin <code>            Verify PIN1 before accessing the phonebook.
+107 =                           Omit if the card does not require a PIN.
+108 =   --messages-dir <path>   Override message files directory.
+109 =   --help, -h              Show this help screen.
+110 = Note: Without --wet-run the write operation is a DRY RUN (no SIM changes).
+111 = Note: On USIM cards EF_PBR/EF_EXT1 extensions are used automatically for
+112 =       longer names.  Use --adf-only to disable this behaviour.
+113 = Note: --shorten-names applies before any encoding; the shortened name is
+114 =       what gets written to both EF_ADN and (if applicable) EF_EXT1.
+
+# PIN verification errors
+115 = Wrong PIN, %d retries remaining
+116 = PIN blocked
+
+# Interactive PIN prompt
+117 = Enter PIN1: 
+118 = Failed to read PIN from terminal.
+
+# Terminal / PIN input errors
+119 = Failed to disable terminal echo: %s
+
+# SIM filesystem parse errors
+120 = FCI parse error: derived number_of_records exceeds 255
+121 = APDU response too short (< 2 bytes)
+
+# BCD encoding errors
+122 = Invalid character '%c' in phone number
+
+# Transliteration / locale errors
+123 = Warning: setlocale() failed - transliteration may not work correctly.
+
+# Phonebook write warnings
+124 = Warning: phone number '%s' was truncated to '%s' (exceeds BCD capacity).
+125 = Warning: name '%s' was truncated to '%s' (exceeds ADN alpha field capacity).
+
+# PIN enable / disable
+126 = PIN1 enabled successfully.
+127 = PIN1 disabled successfully.
+128 = PIN1 disable is not allowed on this card (SW 6985).
+129 =   simcm --enable-pin  [--reader <idx>] [--pin <code>]
+130 =   simcm --disable-pin [--reader <idx>] [--pin <code>]
+131 =   --enable-pin            Enable PIN1 verification requirement.
+132 =   --disable-pin           Disable PIN1 verification requirement.
+
+# Argument validation
+133 = Error: %s and %s cannot be used together.
+
+# Help options
+134 =   --version, -V           Print version information and exit.
+
+# CSV validation
+135 = Error: row %d: invalid phone number '%s' (allowed: digits, +, *, #).
+
+# PIN format / state errors
+136 = PIN must be 4-8 digits (0-9 only)
+137 = PIN verification is disabled on this card
+138 = Error: --enable-pin and --disable-pin cannot be used together.
+139 = PIN is already enabled
+140 = PIN is already disabled
+
+# Status word errors (actionable SW codes — §3.9)
+141 = File is deactivated (SW 6283)
+142 = Command incompatible with file structure (SW 6981)
+143 = Wrong P1/P2 parameters (SW 6B00)
+144 = Instruction not supported (SW 6D00)
+145 = Class not supported — check CLA byte (SW 6E00)
+
+# PIN retry count fallback (§3.8.1)
+146 = GSM SIM: reading CHV1 retry count from SELECT MF response (fallback).
+
+# APDU data length
+147 = APDU data too long: Lc field overflows uint8_t (max 255 bytes, got %d)

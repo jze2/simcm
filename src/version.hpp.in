@@ -1,0 +1,12 @@
+/**
+ * @file version.hpp
+ * @brief Auto-generated version header - do not edit by hand.
+ *
+ * This file is generated from src/version.hpp.in by CMake configure_file().
+ * The version string is derived from the VERSION field in CMakeLists.txt.
+ */
+
+#pragma once
+
+/// Full version string for simcm (e.g. "1.0.0").
+#define SIMCM_VERSION "@PROJECT_VERSION@"

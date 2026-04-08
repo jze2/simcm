@@ -1,0 +1,130 @@
+Maintainer: jze@centrum.cz
+pkgbase=simcm
+# pkgver is kept in sync with CMakeLists.txt by the top-level 'make pkg' target.
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="SIM card contact manager"
+url="https://github.com/jze2/simcm"
+license=('BSD-3-Clause')
+source=("${pkgbase}-${pkgver}.tar.gz")
+sha256sums=('SKIP')
+arch=('x86_64' 'i686')
+
+# ---------------------------------------------------------------------------
+# Architecture-conditional package list and dependencies
+#
+#   x86_64 host: build simcm (64-bit) + simcm32 (32-bit via -m32)
+#   i686   host: build simcm32 (native 32-bit) only
+# ---------------------------------------------------------------------------
+if [[ $CARCH == x86_64 ]]; then
+    pkgname=('simcm-messages' 'simcm' 'simcm32')
+    makedepends=(
+        'cmake'
+        'ninja'
+        'graphviz'          # dot tool required for Doxygen call/caller graphs
+        'pcsclite'          # 64-bit libpcsclite headers + .so
+        'lib32-pcsclite'    # 32-bit libpcsclite.so (for simcm32)
+    )
+else
+    pkgname=('simcm-messages' 'simcm32')
+    makedepends=(
+        'cmake'
+        'ninja'
+        'graphviz'          # dot tool required for Doxygen call/caller graphs
+        'pcsclite'
+    )
+fi
+
+build() {
+    local _src="${pkgbase}-${pkgver}"
+
+    if [[ $CARCH == x86_64 ]]; then
+        # Single CMake invocation builds both simcm (64-bit) and simcm32 (-m32)
+        # into the same build/ directory.  The 32-bit pkg-config path is injected
+        # only for the simcm32 target via per-target link flags in CMakeLists.txt;
+        # the 64-bit target resolves pcsclite through the normal search path.
+        cmake -S "${_src}" \
+              -B "build" \
+              -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX=/usr \
+              -DBUILD_TESTS=OFF
+        # Build 64-bit binary first, then 32-bit (both in the same build tree).
+        cmake --build build --target simcm
+        PKG_CONFIG_LIBDIR="/usr/lib32/pkgconfig" \
+        PKG_CONFIG_PATH="" \
+        cmake --build build --target simcm32
+    else
+        # Native 32-bit host: single target, no cross-compilation needed.
+        cmake -S "${_src}" \
+              -B "build" \
+              -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX=/usr \
+              -DBUILD_TESTS=OFF
+        cmake --build build --target simcm32
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Shared package: message files + bash completion (built on any host arch)
+# ---------------------------------------------------------------------------
+package_simcm-messages() {
+    pkgdesc="SIM card contact manager - shared message files"
+    arch=('any')
+    depends=()
+    optdepends=('bash-completion: tab-completion for simcm and simcm32')
+
+    local _src="${pkgbase}-${pkgver}"
+
+    for f in "${_src}/messages"/*.txt; do
+        install -Dm644 "${f}" \
+            "${pkgdir}/usr/share/simcm/messages/$(basename "${f}")"
+    done
+
+    local _compdir="${pkgdir}/usr/share/bash-completion/completions"
+    install -Dm644 "${_src}/completion/simcm.bash" "${_compdir}/simcm"
+    ln -s simcm "${_compdir}/simcm32"
+
+    install -Dm644 "${_src}/pkg/LICENSE" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
+
+# ---------------------------------------------------------------------------
+# 64-bit package (x86_64 only)
+# ---------------------------------------------------------------------------
+package_simcm() {
+    pkgdesc="SIM card contact manager (64-bit)"
+    arch=('x86_64')
+    depends=('pcsclite' 'simcm-messages')
+
+    install -Dm755 "build/simcm" "${pkgdir}/usr/bin/simcm"
+
+    install -Dm644 "${pkgbase}-${pkgver}/pkg/LICENSE" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
+
+# ---------------------------------------------------------------------------
+# 32-bit package (built on any supported host arch)
+#
+# arch=('x86_64' 'i686'): this package is built ON an x86_64 or i686 host.
+# On x86_64 the binary is cross-compiled to i686 via -m32 (not arch=any
+# because the binary is native i686 code requiring the 32-bit pcsclite
+# runtime, not a platform-independent artefact).
+# ---------------------------------------------------------------------------
+package_simcm32() {
+    pkgdesc="SIM card contact manager (32-bit)"
+    arch=('x86_64' 'i686')
+    # On x86_64 hosts the 32-bit pcsclite library is packaged as lib32-pcsclite.
+    # On native i686 (32-bit) systems the package is simply pcsclite.
+    if [[ "$CARCH" == "x86_64" ]]; then
+        depends=('lib32-pcsclite' 'simcm-messages')
+    else
+        depends=('pcsclite' 'simcm-messages')
+    fi
+
+    install -Dm755 "build/simcm32" "${pkgdir}/usr/bin/simcm32"
+
+    install -Dm644 "${pkgbase}-${pkgver}/pkg/LICENSE" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
