@@ -168,11 +168,27 @@ public:
     /**
      * @brief Detect whether the inserted card is a SIM or USIM.
      *
-     * Examines the ATR bytes and attempts SELECT on the USIM ADF
-     * (AID: A0 00 00 00 87 10 02).  Falls back to ATR analysis when
-     * SELECT fails.
+     * Uses three strategies in order of increasing invasiveness:
      *
-     * @return CardType enum value.
+     *  1. **ATR analysis** (non-destructive) — searches the card's ATR
+     *     historical bytes for the UICC compact-TLV marker {0x80, 0x31}
+     *     per ETSI TS 102 221 Annex F.  No APDU is sent, so the card
+     *     state is never disturbed.
+     *
+     *  2. **AID SELECT probe** — sends SELECT by AID for the USIM ADF
+     *     (AID: A0 00 00 00 87 10 02, 3GPP TS 31.102) with CLA=0x00.
+     *     Only reached when ATR analysis is inconclusive.  If the card
+     *     returns SW 6E/6D/6B xx (CLA/INS/P1P2 not supported), it is
+     *     identified as a 2G GSM SIM and a warm reset is issued via
+     *     SCardReconnect to restore the card to a known-good state
+     *     (some old 2G SIMs enter a fault state on unexpected CLA bytes).
+     *
+     *  3. **SELECT MF probe** — sends SELECT MF (FID 0x3F00) with the
+     *     UICC-style P2=0x04.  A warm reset is issued after the probe
+     *     regardless of outcome so that the card is clean for the
+     *     subsequent real SELECT MF issued by SimFilesystem.
+     *
+     * @return CardType enum value (SIM, USIM, or UNKNOWN).
      */
     [[nodiscard]] CardType detectCardType();
 

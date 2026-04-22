@@ -215,108 +215,164 @@ CardType PcscManager::detectCardType()
         return CardType::UNKNOWN;
     }
 
-    // ------------------------------------------------------------------
-    // Strategy 1: Try SELECT by AID for USIM ADF
-    // ETSI TS 102 221 clause 11.1.1 - AID of USIM application
-    // AID: A0 00 00 00 87 10 02 (3GPP TS 31.102)
-    // ------------------------------------------------------------------
-    static const BYTE usim_aid_select_apdu[] = {
-        0x00,                               // CLA
-        0xA4,                               // INS SELECT
-        0x04,                               // P1 = select by AID
-        0x0C,                               // P2 = no FCI returned
-        0x07,                               // Lc = 7 bytes of AID
-        0xA0, 0x00, 0x00, 0x00, 0x87,      // AID bytes 1-5
-        0x10, 0x02                          // AID bytes 6-7
-    };
-
-    BYTE response_buffer[256] = {};
-    DWORD response_length     = sizeof(response_buffer);
     const SCARD_IO_REQUEST* protocol_pci =
         (active_protocol_ == SCARD_PROTOCOL_T0) ? SCARD_PCI_T0 : SCARD_PCI_T1;
 
-    const LONG transmit_return = SCardTransmit(card_handle_,
-                                               protocol_pci,
-                                               usim_aid_select_apdu,
-                                               sizeof(usim_aid_select_apdu),
-                                               nullptr,
-                                               response_buffer,
-                                               &response_length);
-
-    if (transmit_return == SCARD_S_SUCCESS && response_length >= 2)
+    // ------------------------------------------------------------------
+    // Helper: warm-reset the card via SCardReconnect.
+    //
+    // Called after any APDU probe that may have left an old 2G SIM in a
+    // fault state (e.g. SW 6E 00 — CLA not supported).  Some legacy SIM
+    // cards do not gracefully ignore an unknown CLA byte; instead they
+    // enter an error state and reject all subsequent commands until the
+    // card is power-cycled.  A warm reset (SCARD_RESET_CARD) restores
+    // the card to its post-ATR state without physically removing it.
+    //
+    // The reset is best-effort: if SCardReconnect fails we log the error
+    // and continue — the caller will discover the problem on the next
+    // real APDU and report it to the user with a meaningful message.
+    // ------------------------------------------------------------------
+    auto warmResetCard = [&]()
     {
-        const BYTE sw1 = response_buffer[response_length - 2];
-        const BYTE sw2 = response_buffer[response_length - 1];
-
-        // 90 00 or 61 xx = success
-        if (sw1 == 0x90 || sw1 == 0x61)
+        DWORD new_protocol = active_protocol_;
+        const LONG rv = SCardReconnect(card_handle_,
+                                       SCARD_SHARE_SHARED,
+                                       SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1,
+                                       SCARD_RESET_CARD,
+                                       &new_protocol);
+        if (rv == SCARD_S_SUCCESS)
         {
-            return CardType::USIM;
+            active_protocol_ = new_protocol;
+            std::cerr << "detectCardType: card warm-reset successful"
+                         " (protocol=" << new_protocol << ").\n";
         }
-
-        // 6A 82 = file not found → definitely not a USIM
-        if (sw1 == 0x6A && sw2 == 0x82)
+        else
         {
-            return CardType::SIM;
+            std::cerr << "detectCardType: card warm-reset failed: "
+                      << pcsc_stringify_error(rv) << ".\n";
         }
+    };
 
-        // SW 6B xx / 6D xx / 6E xx: the card did not understand the SELECT
-        // command encoding at all (wrong P1/P2, unknown INS, unsupported CLA).
-        // These are clear 2G GSM SIM indicators — fall through to ATR analysis
-        // rather than incorrectly promoting the card to USIM.
-        //
-        // SW 62/63/65/69 xx: warning or command-not-allowed — the card parsed
-        // the AID SELECT but rejected it for a policy or security reason.
-        // The AID was recognised, so treat the card as USIM.
-        if (sw1 == 0x6B || sw1 == 0x6D || sw1 == 0x6E)
+    // ------------------------------------------------------------------
+    // Strategy 1: ATR analysis (non-destructive — no APDU sent).
+    //
+    // Per ETSI TS 102 221 Annex F, UICC ATRs contain the two-byte
+    // sequence {0x80, 0x31} in the historical bytes region:
+    //   0x80 = category indicator (UICC compact-TLV)
+    //   0x31 = life-cycle status + interface byte tag
+    // The third byte varies by card profile (0x80, 0xE0, …); matching
+    // {0x80, 0x31} alone is sufficient for UICC detection.
+    //
+    // ATR analysis is tried first because it never sends an APDU and
+    // therefore cannot disturb the card's internal state.  Old 2G SIM
+    // cards that receive an unexpected CLA byte (e.g. 0x00 from the AID
+    // SELECT probe below) may enter a fault state and reject all
+    // subsequent commands — including ones with the correct CLA=0xA0.
+    // ------------------------------------------------------------------
+    {
+        BYTE  atr_buffer[33]       = {};
+        DWORD atr_length           = sizeof(atr_buffer);
+        char  reader_name_buf[256] = {};
+        DWORD reader_name_length   = sizeof(reader_name_buf);
+        DWORD card_state           = 0;
+        DWORD card_protocol        = 0;
+
+        const LONG status_return = SCardStatus(card_handle_,
+                                               reinterpret_cast<LPSTR>(reader_name_buf),
+                                               &reader_name_length,
+                                               &card_state,
+                                               &card_protocol,
+                                               atr_buffer,
+                                               &atr_length);
+
+        if (status_return == SCARD_S_SUCCESS && atr_length >= 2)
         {
-            // Card does not understand AID SELECT → fall through to ATR analysis.
-        }
-        else if ((sw1 & 0xF0) == 0x60)
-        {
-            return CardType::USIM;
+            for (DWORD byte_index = 1; byte_index + 1 < atr_length; ++byte_index)
+            {
+                if (atr_buffer[byte_index]     == 0x80 &&
+                    atr_buffer[byte_index + 1] == 0x31)
+                {
+                    return CardType::USIM;
+                }
+            }
         }
     }
 
     // ------------------------------------------------------------------
-    // Strategy 2: ATR analysis
-    // GSM SIM ATR historically has specific historical bytes.
-    // USIM ATR often contains the compact-TLV "supported protocol" tag
-    // 0x31/0x73 in its historical bytes (TS 102 221 clause 11.1.1).
+    // Strategy 2: SELECT by AID for USIM ADF (ETSI TS 102 221 §11.1.1).
+    //
+    // AID: A0 00 00 00 87 10 02  (3GPP TS 31.102)
+    //
+    // Only reached when ATR analysis is inconclusive.  Uses CLA=0x00
+    // (UICC/standard class byte), which old 2G SIM cards do not
+    // understand.  A warm reset is issued after any response that
+    // indicates the card did not recognise the command class (SW 6E xx),
+    // the instruction (SW 6D xx), or the P1/P2 parameters (SW 6B xx),
+    // to restore the card to a known-good state before the caller
+    // proceeds with real filesystem operations.
     // ------------------------------------------------------------------
-    std::cerr << "detectCardType: Strategy 1 (AID SELECT) inconclusive"
-                 " - falling back to ATR analysis.\n";
-    BYTE atr_buffer[33] = {};
-    DWORD atr_length    = sizeof(atr_buffer);
-    char  reader_name_buf[256] = {};
-    DWORD reader_name_length   = sizeof(reader_name_buf);
-    DWORD card_state         = 0;
-    DWORD card_protocol      = 0;
-
-    const LONG status_return = SCardStatus(card_handle_,
-                                           reinterpret_cast<LPSTR>(reader_name_buf),
-                                           &reader_name_length,
-                                           &card_state,
-                                           &card_protocol,
-                                           atr_buffer,
-                                           &atr_length);
-
-    if (status_return == SCARD_S_SUCCESS && atr_length >= 2)
+    std::cerr << "detectCardType: Strategy 1 (ATR) inconclusive"
+                 " - trying AID SELECT probe.\n";
     {
-        // Search historical bytes for the UICC compact-TLV indicator.
-        // Per ETSI TS 102 221 Annex F, UICC ATRs contain the two-byte
-        // sequence {0x80, 0x31} in the historical bytes region, where:
-        //   0x80 = category indicator (UICC compact-TLV)
-        //   0x31 = life-cycle status + interface byte tag
-        // The byte that follows (third byte in the triplet) varies by
-        // card profile (e.g. 0x80 for basic UICC, 0xE0 for UICC with
-        // extended capabilities).  Requiring an exact third byte of 0x80
-        // misses cards that encode 0xE0 or other valid values.
-        // Matching {0x80, 0x31} alone is sufficient for UICC detection.
-        for (DWORD byte_index = 1; byte_index + 1 < atr_length; ++byte_index)
+        static const BYTE usim_aid_select_apdu[] = {
+            0x00,                               // CLA
+            0xA4,                               // INS SELECT
+            0x04,                               // P1 = select by AID
+            0x0C,                               // P2 = no FCI returned
+            0x07,                               // Lc = 7 bytes of AID
+            0xA0, 0x00, 0x00, 0x00, 0x87,      // AID bytes 1-5
+            0x10, 0x02                          // AID bytes 6-7
+        };
+
+        BYTE  response_buffer[256] = {};
+        DWORD response_length      = sizeof(response_buffer);
+
+        const LONG transmit_return = SCardTransmit(card_handle_,
+                                                   protocol_pci,
+                                                   usim_aid_select_apdu,
+                                                   sizeof(usim_aid_select_apdu),
+                                                   nullptr,
+                                                   response_buffer,
+                                                   &response_length);
+
+        if (transmit_return == SCARD_S_SUCCESS && response_length >= 2)
         {
-            if (atr_buffer[byte_index]     == 0x80 &&
-                atr_buffer[byte_index + 1] == 0x31)
+            const BYTE sw1 = response_buffer[response_length - 2];
+            const BYTE sw2 = response_buffer[response_length - 1];
+
+            // 90 00 or 61 xx = AID accepted → USIM confirmed.
+            if (sw1 == 0x90 || sw1 == 0x61)
+            {
+                return CardType::USIM;
+            }
+
+            // 6A 82 = file not found → card understood the command but the
+            // USIM ADF is absent → definitely a 2G GSM SIM.
+            // No reset needed: the card processed the command normally.
+            if (sw1 == 0x6A && sw2 == 0x82)
+            {
+                return CardType::SIM;
+            }
+
+            // 6E xx / 6D xx / 6B xx: the card did not understand the command
+            // class, instruction, or P1/P2.  These are clear 2G GSM SIM
+            // indicators.  Issue a warm reset to undo any fault state the
+            // card may have entered upon receiving the unexpected CLA=0x00.
+            if (sw1 == 0x6E || sw1 == 0x6D || sw1 == 0x6B)
+            {
+                std::cerr << "detectCardType: AID SELECT returned SW "
+                          << std::hex << std::uppercase
+                          << static_cast<unsigned int>(sw1) << " "
+                          << static_cast<unsigned int>(sw2)
+                          << " - card is a 2G SIM; issuing warm reset.\n";
+                warmResetCard();
+                return CardType::SIM;
+            }
+
+            // SW 6x xx (other warning/error): the card parsed the AID SELECT
+            // but rejected it for a policy or security reason — the AID was
+            // recognised, so treat the card as USIM.
+            if ((sw1 & 0xF0) == 0x60)
             {
                 return CardType::USIM;
             }
@@ -324,13 +380,17 @@ CardType PcscManager::detectCardType()
     }
 
     // ------------------------------------------------------------------
-    // Strategy 3: Probe SELECT MF with UICC-style P2=0x04
-    // If both Strategy 1 and ATR analysis are inconclusive, try sending
-    // SELECT MF (FID 0x3F00) with P2=0x04 (return FCP, UICC style).
-    // A card that answers with 90 00 or 61 xx is a UICC; one that
-    // answers with 6B 00 / 6A 86 requires P2=0x00 (2G GSM SIM style).
+    // Strategy 3: Probe SELECT MF with UICC-style P2=0x04.
+    //
+    // Last resort when both ATR analysis and AID SELECT are inconclusive.
+    // A card that answers 90 00 or 61 xx accepts the UICC P2 encoding →
+    // treat as USIM.  Any other response (6B 00, 6A 86, 6E 00, …) means
+    // the card requires the legacy GSM SIM P2=0x00 encoding → treat as
+    // SIM.  A warm reset is issued after the probe in all cases so that
+    // the card is in a clean state for the subsequent real SELECT MF that
+    // SimFilesystem will issue with the correct CLA and P2.
     // ------------------------------------------------------------------
-    std::cerr << "detectCardType: ATR analysis also inconclusive"
+    std::cerr << "detectCardType: Strategy 2 (AID SELECT) inconclusive"
                  " - trying SELECT MF probe.\n";
     {
         static const BYTE select_mf_uicc[] = {
@@ -342,8 +402,8 @@ CardType PcscManager::detectCardType()
             0x3F, 0x00   // FID = MF
         };
 
-        BYTE   probe_buf[256] = {};
-        DWORD  probe_len      = sizeof(probe_buf);
+        BYTE  probe_buf[256] = {};
+        DWORD probe_len      = sizeof(probe_buf);
 
         const LONG probe_rv = SCardTransmit(card_handle_,
                                             protocol_pci,
@@ -356,11 +416,23 @@ CardType PcscManager::detectCardType()
         if (probe_rv == SCARD_S_SUCCESS && probe_len >= 2)
         {
             const BYTE p_sw1 = probe_buf[probe_len - 2];
-            // 90 00 or 61 xx → UICC accepts P2=0x04 → treat as USIM
+
+            // 90 00 or 61 xx → UICC accepts P2=0x04 → treat as USIM.
+            // Warm reset so the card re-selects MF cleanly for the caller.
             if (p_sw1 == 0x90 || p_sw1 == 0x61)
             {
+                warmResetCard();
                 return CardType::USIM;
             }
+
+            // Any other SW (6B 00, 6A 86, 6E 00, …) → 2G GSM SIM.
+            // Warm reset to clear any fault state from the CLA=0x00 probe.
+            std::cerr << "detectCardType: SELECT MF probe returned SW "
+                      << std::hex << std::uppercase
+                      << static_cast<unsigned int>(p_sw1)
+                      << " - treating as 2G SIM; issuing warm reset.\n";
+            warmResetCard();
+            return CardType::SIM;
         }
     }
 
